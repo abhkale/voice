@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMC Voice Agent — Build & Test Console</title>
+<style>
+  :root {
+    --ink: #0d1b1e;
+    --ink-soft: #3a4a4d;
+    --paper: #f5f2ea;
+    --paper-panel: #fffdf8;
+    --water: #1a6b8a;
+    --water-deep: #0e4a63;
+    --water-light: #e3f0f4;
+    --signal: #d97706;
+    --signal-light: #fbe6cf;
+    --ok: #1d7d5a;
+    --ok-light: #d9efe6;
+    --warn: #b4451f;
+    --warn-light: #f8e3da;
+    --line: #ddd6c8;
+    --line-soft: #ebe6da;
+    --mono: "SF Mono", "Cascadia Code", "Consolas", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.6;
+    background-image: radial-gradient(circle at 1px 1px, rgba(26,107,138,0.05) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  .wrap { max-width: 940px; margin: 0 auto; padding: 0 20px 80px; }
+
+  /* ── Header ── */
+  header {
+    padding: 44px 0 32px;
+    border-bottom: 2px solid var(--ink);
+    margin-bottom: 8px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--water);
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 40px;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+  h1 .thin { font-weight: 300; color: var(--ink-soft); }
+  .lede {
+    font-size: 17px;
+    color: var(--ink-soft);
+    max-width: 620px;
+  }
+
+  /* ── Progress rail ── */
+  .rail {
+    display: flex;
+    gap: 6px;
+    margin: 28px 0 8px;
+    flex-wrap: wrap;
+  }
+  .rail-seg {
+    flex: 1;
+    min-width: 120px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper-panel);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .rail-seg:hover { border-color: var(--water); }
+  .rail-seg.active { border-color: var(--water); border-width: 2px; padding: 9px 11px; }
+  .rail-seg-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .rail-seg-name { font-size: 14px; font-weight: 600; margin-top: 2px; }
+  .rail-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-soft);
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .rail-bar-fill { height: 100%; background: var(--ok); width: 0; transition: width 0.4s; }
+
+  .rail-seg.phase-done .rail-seg-label { color: var(--ok); }
+
+  /* ── Phase panels ── */
+  .phase { display: none; padding-top: 28px; }
+  .phase.shown { display: block; animation: fade 0.3s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .phase-head { margin-bottom: 8px; }
+  .phase-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--signal);
+    margin-bottom: 6px;
+  }
+  .phase-title { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  .phase-why {
+    margin: 14px 0 28px;
+    padding: 16px 18px;
+    background: var(--water-light);
+    border-left: 3px solid var(--water);
+    border-radius: 0 8px 8px 0;
+    font-size: 15px;
+    color: var(--water-deep);
+  }
+  .phase-why strong { font-weight: 700; }
+
+  /* ── Step cards ── */
+  .step {
+    background: var(--paper-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .step-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .step-check {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    color: transparent;
+    transition: all 0.15s;
+    background: #fff;
+    margin-top: 1px;
+  }
+  .step.done .step-check {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+  .step-headings { flex: 1; }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--water);
+    letter-spacing: 0.08em;
+  }
+  .step-title { font-size: 17px; font-weight: 600; margin-top: 1px; }
+  .step.done .step-title { color: var(--ink-soft); }
+  .step-toggle { color: var(--ink-soft); font-size: 13px; margin-top: 4px; flex-shrink: 0; }
+
+  .step-body { padding: 0 20px 20px 60px; display: none; }
+  .step.open .step-body { display: block; }
+
+  .does {
+    font-size: 15px;
+    color: var(--ink-soft);
+    margin-bottom: 16px;
+  }
+  .does b { color: var(--ink); font-weight: 600; }
+
+  /* ── Command block ── */
+  .cmd-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cmd-label::before {
+    content: "";
+    width: 6px; height: 6px;
+    background: var(--signal);
+    border-radius: 50%;
+  }
+  .cmd {
+    position: relative;
+    background: var(--ink);
+    color: #e8efe8;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 14px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .cmd .prompt { color: var(--water); user-select: none; }
+  .cmd .comment { color: #7f9c86; }
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #e8efe8;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.2); }
+  .copy-btn.copied { background: var(--ok); border-color: var(--ok); }
+
+  /* ── Expected output ── */
+  .expect {
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: #fff;
+  }
+  .expect-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ok);
+    margin-bottom: 6px;
+  }
+  .expect-body { font-family: var(--mono); font-size: 12.5px; color: var(--ink-soft); white-space: pre-wrap; }
+
+  /* ── Trouble note ── */
+  .trouble {
+    display: flex;
+    gap: 10px;
+    background: var(--signal-light);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: #7a4408;
+  }
+  .trouble-icon { flex-shrink: 0; font-weight: 700; }
+  .trouble b { font-weight: 700; }
+
+  .note-done {
+    display: flex;
+    gap: 10px;
+    background: var(--ok-light);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: #0d5a3f;
+    margin-bottom: 14px;
+  }
+
+  /* ── Footer stat ── */
+  .footer {
+    margin-top: 40px;
+    padding: 24px;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 14px;
+    text-align: center;
+  }
+  .footer-num { font-size: 32px; font-weight: 700; color: #fff; }
+  .footer-label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #8fb0a0; margin-top: 4px; }
+
+  a { color: var(--water); }
+
+  @media (max-width: 600px) {
+    h1 { font-size: 30px; }
+    .step-body { padding-left: 20px; }
+    .rail-seg { min-width: calc(50% - 6px); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">BMC water tanker complaints · voice channel</div>
+    <h1>Voice agent <span class="thin">build &amp; test console</span></h1>
+    <p class="lede">Every step to stand up the Marathi/Hindi voice complaint agent — what each command does, what you should see, and what to do when it breaks. Tap a step to expand it; tap the circle to mark it done.</p>
+    <div class="rail" id="rail"></div>
+  </header>
+
+  <div id="phases"></div>
+
+  <div class="footer">
+    <div class="footer-num" id="progressNum">0 / 0</div>
+    <div class="footer-label">steps completed</div>
+  </div>
+
+</div>
+
+<script>
+const DATA = [
+  {
+    id: "setup",
+    tab: "Setup",
+    kicker: "One-time environment setup · Windows",
+    title: "Get the machine ready",
+    why: "None of the testing works until Python, the C++ runtime, and ffmpeg are installed and reachable from PowerShell. These are the exact fixes for the errors you already hit — DLL failures and 'not recognized' come from here.",
+    steps: [
+      {
+        title: "Install Python 3.12 (not 3.14)",
+        does: "PyTorch and most audio libraries don't ship stable builds for Python 3.14 yet — that's what caused your <b>c10.dll</b> failure. Python 3.12 is the safe, fully-supported version. Installing it alongside 3.14 is fine; the <b>py</b> launcher lets you pick.",
+        cmds: [
+          { label: "PowerShell", code: "winget install Python.Python.3.12" }
+        ],
+        expect: "py -0  →  lists both 3.14 and 3.12",
+        trouble: "If <b>python</b> still opens the Microsoft Store, disable the fake alias: Settings → Apps → Advanced app settings → App execution aliases → turn off python.exe and python3.exe. Then reopen PowerShell."
+      },
+      {
+        title: "Install the Visual C++ runtime",
+        does: "PyTorch's DLLs depend on Microsoft's C++ runtime. Without it you get <b>WinError 1114 — DLL initialization routine failed</b>. This one install fixes that whole class of error.",
+        cmds: [
+          { label: "Download & run", code: "https://aka.ms/vs/17/release/vc_redist.x64.exe" }
+        ],
+        expect: "Installer completes; reboot if prompted",
+        trouble: "This is Microsoft's official permanent link to the x64 redistributable. Reboot after installing so the DLLs register cleanly."
+      },
+      {
+        title: "Install ffmpeg",
+        does: "Whisper shells out to <b>ffmpeg</b> to decode audio. Missing ffmpeg is what caused <b>WinError 2 — cannot find the file specified</b>. After install you must open a fresh PowerShell window for the PATH to update.",
+        cmds: [
+          { label: "PowerShell", code: "winget install Gyan.FFmpeg" },
+          { label: "New window → verify", code: "ffmpeg -version" }
+        ],
+        expect: "ffmpeg version 8.x ... prints",
+        trouble: "If still 'not recognized' after a new window, install manually from gyan.dev/ffmpeg/builds (release-essentials.zip), extract to C:\\ffmpeg, and add C:\\ffmpeg\\bin to PATH."
+      },
+      {
+        title: "Install faster-whisper",
+        does: "This is the STT engine for Phase 1. It's lighter than original Whisper, runs well on CPU, and <b>avoids the torch DLL problems entirely</b> — which is why it worked for you when plain Whisper didn't.",
+        cmds: [
+          { label: "PowerShell", code: "py -3.12 -m pip install faster-whisper" }
+        ],
+        expect: "Successfully installed faster-whisper ...",
+        trouble: "The HF_TOKEN and symlink warnings on first run are harmless — the model still downloads and runs."
+      }
+    ]
+  },
+  {
+    id: "p1",
+    tab: "Phase 1 · STT",
+    kicker: "Phase 1 · free · runs fully offline",
+    title: "Test Marathi speech-to-text",
+    why: "Your riskiest assumption: can a model understand Marathi complaint audio at all? Answer this <strong>before</strong> building any pipeline. It costs nothing — runs on your own machine, no API, no card.",
+    steps: [
+      {
+        title: "Normalise the audio to 16kHz mono",
+        does: "Whisper wants 16kHz mono. Your test file was 48kHz stereo, which can produce empty output. Converting first removes that variable.",
+        cmds: [
+          { label: "PowerShell", code: "ffmpeg -i audio.wav -ar 16000 -ac 1 audio16k.wav" }
+        ],
+        expect: "audio16k.wav appears in the folder",
+        trouble: "Check the source first with <b>ffprobe audio.wav</b> — confirm Duration is above 0 and you can hear speech with <b>start audio.wav</b>."
+      },
+      {
+        title: "Run the transcription",
+        does: "Loads the model, decodes the audio, and prints the Marathi transcript with timestamps. The <b>small</b> model is the floor; <b>medium</b> is markedly better on Indian languages.",
+        cmds: [
+          { label: "Save as test-stt.py", code: "from faster_whisper import WhisperModel\n\nmodel = WhisperModel(\"small\", device=\"cpu\", compute_type=\"int8\")\nsegments, info = model.transcribe(\"audio16k.wav\", language=\"mr\")\n\nprint(f\"Language: {info.language}  prob: {info.language_probability:.2f}\")\nfor seg in segments:\n    print(f\"[{seg.start:.1f}s -> {seg.end:.1f}s] {seg.text}\")" },
+          { label: "Run it", code: "py -3.12 test-stt.py" }
+        ],
+        expect: "Language: mr  prob: 1.00\n[0.0s -> 8.0s]  ...transcribed Marathi text...",
+        trouble: "Empty output on a good file usually means try <b>medium</b> instead of <b>small</b>, or confirm the clip actually contains speech."
+      },
+      {
+        title: "Read the result critically",
+        does: "This is the actual decision point. Look at whether the <b>ward number</b> and <b>complaint meaning</b> survive — not whether every word is perfect.",
+        judge: true,
+        cmds: [],
+        expect: "Your run got: 'ward बारा (12)' ✓ correct · 'no water / send tanker' ✓ meaning intact · 'वॉर्ड' → 'वाँक्र' ✗ loanword mangled",
+        trouble: "Verdict: meaning is recoverable, but the ward loanword is unreliable. That's the evidence for two design choices — let Claude recover meaning (not regex), and keep <b>DTMF as the reliable path for ward number</b>."
+      }
+    ]
+  },
+  {
+    id: "p2",
+    tab: "Phase 2 · Claude",
+    kicker: "Phase 2 · fractions of a cent per run",
+    title: "Test the extraction logic",
+    why: "Given a transcript — even a garbled one from Phase 1 — does Claude pick the right action: ask a follow-up, or file the complaint with correct fields? Tests the brain in isolation, no telephony needed.",
+    steps: [
+      {
+        title: "Install the Anthropic SDK",
+        does: "The Node client library for calling Claude. Your stack is already Node, so this drops straight in.",
+        cmds: [
+          { label: "PowerShell", code: "npm install @anthropic-ai/sdk" }
+        ],
+        expect: "added 1 package ...",
+        trouble: "Check it's there with <b>npm ls @anthropic-ai/sdk</b>."
+      },
+      {
+        title: "Set your API key",
+        does: "The key is separate from a Claude.ai subscription — it's pay-as-you-go, and new accounts get some free credit. Get one at console.anthropic.com → API Keys. This sets it for the current PowerShell session only.",
+        cmds: [
+          { label: "PowerShell", code: "$env:ANTHROPIC_API_KEY = \"sk-ant-...\"" }
+        ],
+        expect: "No output — the variable is now set for this session",
+        trouble: "Paste your real key in place of sk-ant-... . To persist across sessions use <b>setx ANTHROPIC_API_KEY \"sk-ant-...\"</b> then reopen the window."
+      },
+      {
+        title: "Run the extraction test",
+        does: "Feeds Claude three transcripts — including your real garbled Phase 1 output — and prints which tool it calls with which fields. This proves whether Claude recovers 'ward 12' from mangled speech and asks for missing fields instead of inventing them.",
+        cmds: [
+          { label: "Run test-agent.js", code: "node test-agent.js" }
+        ],
+        expect: "Input 1 (garbled) → recovers ward 12, or asks to confirm ward\nInput 2 (no ward) → request_clarification for ward\nInput 3 (clean)  → log_complaint, ward 15, water_quality",
+        trouble: "Use the full <b>test-agent.js</b> file (with real SYSTEM_PROMPT and TOOLS filled in) — not the inline one-liner. The '...your tools...' placeholders are not valid JavaScript and cause the syntax error you saw."
+      }
+    ]
+  },
+  {
+    id: "p3",
+    tab: "Phase 3 · Server",
+    kicker: "Phase 3 · local · no phone needed",
+    title: "Test the WebSocket server",
+    why: "Before spending on telephony, confirm the server accepts a connection and drives the agent state machine correctly using fake Exotel events. Pure local testing.",
+    steps: [
+      {
+        title: "Start the server",
+        does: "Boots the Express + WebSocket server that Exotel will connect to. It listens on port 3001 at the /voice/stream path.",
+        cmds: [
+          { label: "PowerShell", code: "node server.js" }
+        ],
+        expect: "[Server] Voice agent listening on port 3001",
+        trouble: "Fill your .env first: DATABASE_URL, REDIS_HOST, and the EXOTEL_* / GOOGLE / AWS keys. Missing ones only matter for the steps that use them."
+      },
+      {
+        title: "Simulate an Exotel call",
+        does: "Uses <b>wscat</b> to open a fake WebSocket and send the same JSON events Exotel sends — a call start, then a DTMF keypress — so you can watch the orchestrator's state transitions in the server logs.",
+        cmds: [
+          { label: "New window", code: "npx wscat -c ws://localhost:3001/voice/stream" },
+          { label: "Paste: start event", code: "{\"event\":\"start\",\"start\":{\"callSid\":\"TEST123\",\"from\":\"+919876543210\"}}" },
+          { label: "Paste: DTMF press", code: "{\"event\":\"dtmf\",\"dtmf\":{\"digit\":\"1\"}}" }
+        ],
+        expect: "Server logs: Call started sid=TEST123 ... then state transitions",
+        trouble: "If wscat isn't found, it's fetched on first use by npx — accept the prompt, or install with <b>npm i -g wscat</b>."
+      }
+    ]
+  },
+  {
+    id: "p4",
+    tab: "Phase 4 · Live",
+    kicker: "Phase 4 · real end-to-end call",
+    title: "Connect Exotel & call in",
+    why: "The full loop: a real phone call through your toll-free number, streamed to your server, transcribed, understood by Claude, answered in Marathi. Confirm streaming is enabled on your Exotel plan first — it's not on by default.",
+    steps: [
+      {
+        title: "Expose your local server",
+        does: "Exotel needs a public URL to reach your machine. <b>ngrok</b> creates a temporary public HTTPS/WSS tunnel to your local port 3001.",
+        cmds: [
+          { label: "PowerShell", code: "ngrok http 3001" }
+        ],
+        expect: "Forwarding  https://abcd-1234.ngrok-free.app -> localhost:3001",
+        trouble: "Copy the https URL. Your WebSocket URL for Exotel is the same host with wss:// and the /voice/stream path."
+      },
+      {
+        title: "Configure the Exotel app",
+        does: "In the Exotel dashboard, point your toll-free number's app at your tunnel so incoming calls stream to your server.",
+        cmds: [
+          { label: "Exotel dashboard → App settings", code: "App type:  Connect Caller to a WebApp\nWebSocket:  wss://abcd-1234.ngrok-free.app/voice/stream\nStatus URL: https://abcd-1234.ngrok-free.app/voice/status" }
+        ],
+        expect: "App saved and linked to your toll-free number",
+        trouble: "Ask Exotel support to confirm <b>media streaming (WebSocket)</b> is enabled on your account — recording-only plans can't do live streaming, which the AI agent requires."
+      },
+      {
+        title: "Call the number",
+        does: "Dial your toll-free number from your phone and speak a complaint in Marathi. Watch the server logs show live STT confidence scores and Claude's tool calls in real time.",
+        cmds: [
+          { label: "From your phone", code: "Call your BMC toll-free number → speak a complaint" }
+        ],
+        expect: "Logs stream: transcript + confidence → Claude tool call → complaint ID → SMS sent",
+        trouble: "If the agent mishears often, that's the confidence-threshold + DTMF fallback doing its job — it should ask you to repeat, then offer keypad entry for the ward."
+      }
+    ]
+  }
+];
+
+let activePhase = 0;
+const done = {};
+
+const railEl = document.getElementById("rail");
+const phasesEl = document.getElementById("phases");
+
+function esc(s){ return s.replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function renderCmd(c) {
+  const lines = c.code.split("\n").map(line => {
+    if (line.trim().startsWith("#")) return '<span class="comment">' + esc(line) + '</span>';
+    return esc(line);
+  }).join("\n");
+  const raw = c.code.replace(/"/g,"&quot;");
+  return '<div class="cmd-label">' + esc(c.label) + '</div>' +
+    '<div class="cmd"><button class="copy-btn" data-code="' + raw + '">copy</button>' + lines + '</div>';
+}
+
+function stepId(pi, si){ return "s-" + pi + "-" + si; }
+
+function render() {
+  railEl.innerHTML = DATA.map((p, i) => {
+    const total = p.steps.length;
+    const complete = p.steps.filter((_, si) => done[stepId(i, si)]).length;
+    const pct = total ? Math.round(complete / total * 100) : 0;
+    const cls = "rail-seg" + (i === activePhase ? " active" : "") + (pct === 100 ? " phase-done" : "");
+    return '<div class="' + cls + '" data-phase="' + i + '">' +
+      '<div class="rail-seg-label">' + (pct === 100 ? "✓ done" : complete + "/" + total) + '</div>' +
+      '<div class="rail-seg-name">' + p.tab + '</div>' +
+      '<div class="rail-bar"><div class="rail-bar-fill" style="width:' + pct + '%"></div></div>' +
+    '</div>';
+  }).join("");
+
+  phasesEl.innerHTML = DATA.map((p, i) => {
+    const steps = p.steps.map((s, si) => {
+      const sid = stepId(i, si);
+      const isDone = done[sid];
+      const cmds = (s.cmds || []).map(renderCmd).join("");
+      const expectBlock = s.expect ? (
+        s.judge
+          ? '<div class="note-done"><span>◆</span><div>' + s.expect + '</div></div>'
+          : '<div class="expect"><div class="expect-label">Expected output</div><div class="expect-body">' + esc(s.expect) + '</div></div>'
+      ) : "";
+      const troubleBlock = s.trouble ? '<div class="trouble"><span class="trouble-icon">!</span><div>' + s.trouble + '</div></div>' : "";
+      return '<div class="step' + (isDone ? " done" : "") + '" id="' + sid + '">' +
+        '<div class="step-top" data-toggle="' + sid + '">' +
+          '<div class="step-check" data-check="' + sid + '">✓</div>' +
+          '<div class="step-headings">' +
+            '<div class="step-num">STEP ' + (si + 1) + '</div>' +
+            '<div class="step-title">' + s.title + '</div>' +
+          '</div>' +
+          '<div class="step-toggle">expand ▾</div>' +
+        '</div>' +
+        '<div class="step-body">' +
+          '<div class="does">' + s.does + '</div>' +
+          cmds + expectBlock + troubleBlock +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    return '<div class="phase' + (i === activePhase ? " shown" : "") + '" data-panel="' + i + '">' +
+      '<div class="phase-head">' +
+        '<div class="phase-kicker">' + p.kicker + '</div>' +
+        '<div class="phase-title">' + p.title + '</div>' +
+      '</div>' +
+      '<div class="phase-why">' + p.why + '</div>' +
+      steps +
+    '</div>';
+  }).join("");
+
+  updateProgress();
+}
+
+function updateProgress() {
+  let total = 0, complete = 0;
+  DATA.forEach((p, i) => p.steps.forEach((_, si) => {
+    total++;
+    if (done[stepId(i, si)]) complete++;
+  }));
+  document.getElementById("progressNum").textContent = complete + " / " + total;
+}
+
+document.addEventListener("click", (e) => {
+  const seg = e.target.closest("[data-phase]");
+  if (seg) { activePhase = +seg.dataset.phase; render(); window.scrollTo({top:0,behavior:"smooth"}); return; }
+
+  const copy = e.target.closest(".copy-btn");
+  if (copy) {
+    const code = copy.dataset.code.replace(/&quot;/g,'"');
+    navigator.clipboard.writeText(code).then(() => {
+      copy.textContent = "copied ✓";
+      copy.classList.add("copied");
+      setTimeout(() => { copy.textContent = "copy"; copy.classList.remove("copied"); }, 1400);
+    });
+    e.stopPropagation();
+    return;
+  }
+
+  const check = e.target.closest("[data-check]");
+  if (check) {
+    const sid = check.dataset.check;
+    done[sid] = !done[sid];
+    render();
+    e.stopPropagation();
+    return;
+  }
+
+  const toggle = e.target.closest("[data-toggle]");
+  if (toggle) {
+    document.getElementById(toggle.dataset.toggle).classList.toggle("open");
+  }
+});
+
+render();
+</script>
+</body>
+</html>

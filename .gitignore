@@ -1,0 +1,17 @@
+node_modules/
+.env
+*.log
+
+# Google service-account keys — never commit
+*gcp-key.json
+keys/
+
+# Test audio / model artifacts
+tests/*.wav
+tests/*.m4a
+*.srt
+*.vtt
+
+# OS
+.DS_Store
+Thumbs.db
